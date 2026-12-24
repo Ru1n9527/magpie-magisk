@@ -43,7 +43,7 @@ su -c 'magpie --version'
 
 ## 校验模块 ZIP
 
-在 [releases](https://github.com/KANGKKKKKKK/magpie-magisk/releases) 打开与待刷 ZIP **同一 tag** 的发布条目，下载对应的 `magpie-v*.zip`、`SHA256SUMS` 和 `provenance.sigstore.json`。刷入前，在下载目录运行 `sha256sum -c SHA256SUMS`，再按该版本发布说明中的 `gh attestation verify` 命令核验 ZIP 的 tag、提交和签名工作流。
+在 [releases](https://github.com/Ru1n9527/magpie-magisk/releases) 打开与待刷 ZIP **同一 tag** 的发布条目，下载对应的 `magpie-v*.zip`、`SHA256SUMS` 和 `provenance.sigstore.json`。刷入前，在下载目录运行 `sha256sum -c SHA256SUMS`，再按该版本发布说明中的 `gh attestation verify` 命令核验 ZIP 的 tag、提交和签名工作流。
 
 磁贴 APK 的签名不覆盖 ZIP 中的 root 脚本；不要假定管理器会代验整包。详见[发布策略：用户侧验真](release-policy.md#用户侧验真)。
 

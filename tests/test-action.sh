@@ -221,21 +221,50 @@ has "$res" "up=timeout" && ok "松开不触发（KEY_VOLUMEDOWN 含 DOWN 不上�
 has "$res" "upkey=up" && ok "音量上 → up" || bad "没认出音量上：$res"
 
 echo
-echo "== 10 界面模式：终端重画带光标归位，非终端一个控制符都不发"
+echo '== 10 固定选项、箭头移位与回绕'
 build ready running
-tty_out=$(MAGPIE_ACTION_TTY=1 PATH="$B:$PATH" sh -c "MAGPIE_ACTION_LIB=1 . '$B/action.sh' 2>/dev/null; draw_menu; draw_menu" 2>&1)
-nt_out=$(MAGPIE_ACTION_NOTTY=1 PATH="$B:$PATH" sh -c "MAGPIE_ACTION_LIB=1 . '$B/action.sh' 2>/dev/null; draw_menu; SEL=4; show_sel" 2>&1)
-tty_esc=$(printf '%s' "$tty_out" | tr -cd '\033' | wc -c | tr -d ' ')
-nt_esc=$(printf '%s' "$nt_out" | tr -cd '\033' | wc -c | tr -d ' ')
-[ "$tty_esc" -ge 2 ] && ok "终端模式发了光标控制符（$tty_esc 个）" || bad "终端模式没有重画"
-[ "$nt_esc" = "0" ] && ok "非终端模式没有控制符" || bad "非终端混进了 $nt_esc 个控制符"
-has "$nt_out" "→ 4" && ok "非终端只追加一行选中项" || bad "没追加选中项：$nt_out"
-tty_heads=$(printf '%s' "$tty_out" | grep -c "Magpie  ─")
-nt_heads=$(printf '%s' "$nt_out" | grep -c "Magpie  ─")
-[ "$tty_heads" = "2" ] && ok "终端模式画了两次（原地重画）" || bad "终端重画次数 $tty_heads"
-[ "$nt_heads" = "1" ] && ok "非终端只画一次菜单" || bad "非终端画了 $nt_heads 次"
+frames() {
+  (cd "$B" || exit 1
+    set +u
+    unset MAGPIE_ACTION_TTY MAGPIE_ACTION_NOTTY KSU
+    case "$1" in tty) export MAGPIE_ACTION_TTY=1 ;; ksu) export KSU=true ;; esac
+    MAGPIE_ACTION_LIB=1 . ./action.sh
+    fg_pkg() { echo me.weishu.kernelsu; }
+    save_vol() { :; }; restore_vol() { :; }; start_keys() { :; }; stop_keys() { :; }; keys_available() { :; }
+    install_ready() { :; }
+    steps='d d d d d d d t'
+    if [ "$2" = storage ]; then steps='d d d d d u d d d d d t t'; fi
+    read_key() {
+      case "$steps" in d*) KEYLAST=down ;; u*) KEYLAST=up ;; *) KEYLAST=timeout ;; esac
+      steps=${steps#? }; [ "${#steps}" -gt 1 ] || steps=t
+    }
+    menu
+  )
+}
+frames tty main > "$B/tty"
+frames plain main > "$B/plain"
+frames ksu main > "$B/ksu"
+frames ksu storage > "$B/sub"
+esc=$(printf '\033')
+[ "$(grep -c '查看接入信息' "$B/tty")" = 1 ] && grep -Fq "${esc}[7A" "$B/tty" && ok '终端只移动标记' || bad '终端重画了选项或缺少光标移动'
+! grep -q "$esc" "$B/plain" && [ "$(grep -c '查看接入信息' "$B/plain")" = 8 ] && ok '普通日志每次保留整组，无控制符' || bad '普通日志退化为单项或乱码'
+# 按 KernelSU 的行首清屏规则分帧；移除箭头后每一行必须与首帧相同。
+check_frames() {
+  awk -v clear="${esc}[H${esc}[J" -v title="$2" -v count="$3" -v first="$4" '
+    NR==1 || index($0,clear)==1 { if (index($0,clear)==1) $0=substr($0,7); active=index($0,title)>0; if(active){frame++; n=0} }
+    active && /^ [ >] [1-8]  / {
+      n++; if ($2=="" || substr($0,4,1)!=n) exit 1
+      if(substr($0,2,1)==">"){if(n!=((frame+first-2)%count)+1) exit 1; marks++}
+      if(frame==1) base[n]=substr($0,3); else if(base[n]!=substr($0,3)) exit 1
+      rows++
+    }
+    END {if(frame!=count+1-first+1 || marks!=frame || rows!=frame*count) exit 1}
+  ' "$1"
+}
+check_frames "$B/ksu" Magpie 8 2 && ok 'KSU 主菜单固定 8 行，2 到 8 回 1' || bad 'KSU 主菜单帧不匹配'
+check_frames "$B/sub" 存储管理 5 1 && ok 'KSU 存储菜单固定 5 行并回绕' || bad '存储帧不匹配'
+[ ! -s "$B/calls.log" ] && ok '换项不调用控制器' || bad '换项误执行'
 
-echo
 echo "== 11 收尾：不在管理器里跑时，不按返回键"
 build ready running
 : > "$B/input.log"

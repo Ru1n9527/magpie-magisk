@@ -279,7 +279,7 @@ bad()  { printf 'REPORT\tbad\t%s\t%s\n' "$1" "${2-}"; }
 
     def test_root_unknown_never_means_allowed_denied_or_unrequested(self):
         reports = self.run_tile(magisk="unknown")
-        self.assert_report(reports, "warn", "root 授权状态未知")
+        self.assert_report(reports, "warn", "无法从管理器记录核实磁贴权限")
         for phrase in ("Magisk 里已允许 root", "Magisk 里 root 被拒绝",
                        "Magisk 里 root 尚未授权"):
             self.assert_no_report(reports, phrase)

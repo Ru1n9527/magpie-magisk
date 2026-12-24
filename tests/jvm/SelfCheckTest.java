@@ -80,8 +80,17 @@ public class SelfCheckTest {
 
         r = run(HEALTHY);
         has("正常-服务在跑", r, "Magpie 服务正在运行");
-        has("正常-Magisk已允许", r, "Magisk 记录显示已允许");
-        has("正常-Magisk字段范围", r, "此 Magisk 字段不覆盖 KernelSU / APatch");
+        has("旧记录作为参考", r, "Magisk 记录显示已允许");
+        not("无实时证据", r, "本次自查已获得 root 权限");
+        for (String policy : new String[]{"unknown", "0", "1", "2", null}) {
+            String result = run("check_uid=0\n" + field("magisk", policy));
+            has("实时权限-" + policy, result, "✓ 本次自查已获得 root 权限");
+            not("不混用管理器记录-" + policy, result, "Magisk");
+        }
+        for (String uid : new String[]{"1000", "00", "", "0\ncheck_uid=0"}) {
+            not("无有效权限证据-" + uid, run("check_uid=" + uid + "\n" + HEALTHY), "本次自查已获得 root 权限");
+        }
+        has("同一命令检查身份", SelfCheck.command(), "id -u");
         has("正常-显示一致", r, "和实际一致");
         has("正常-进程未运行", r, "展开时才拉起");
         not("正常-无警告", r, "被冻结");
@@ -98,7 +107,7 @@ public class SelfCheckTest {
         r = run(field("magisk", "1"));
         has("Magisk被拒", r, "Magisk 记录显示已拒绝");
         has("Magisk被拒-给路径", r, "当前 Root 管理器");
-        has("Magisk被拒-范围", r, "此 Magisk 字段不覆盖 KernelSU / APatch");
+        not("拒绝记录不等于本次权限", r, "本次自查已获得 root 权限");
         r = run(field(field("magisk", "0"), "painted", "需要 root"));
         has("Magisk未记录允许", r, "Magisk 尚未记录允许");
         has("Magisk未记录-给路径", r, "当前 Root 管理器");
@@ -246,7 +255,7 @@ public class SelfCheckTest {
 
         for (String value : new String[] {"unknown", "absent", "", "3", "2x", null}) {
             r = run(field("magisk", value));
-            has("可选Magisk未知-" + value, r, "授权记录未知");
+            not("不显示无关的 Magisk 提示-" + value, r, "Magisk");
             has("可选Magisk未知-服务仍正常", r, "Magpie 服务正在运行");
             has("可选Magisk未知-进程仍正常", r, "展开时才拉起");
             not("可选Magisk未知-不说已授权", r, "root 已授权");

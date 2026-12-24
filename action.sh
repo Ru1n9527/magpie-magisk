@@ -5,13 +5,8 @@
 #   音量下 = 换一项，音量上 = 执行，60 秒不动自动退出。
 #   音量键会顺带改媒体音量，退出时自动还原成进来时的值。
 #
-# 界面分两种，脚本自己判断：
-#   · 终端里（Termux / adb shell，stdout 是 tty）：原地重画，整个菜单不动，
-#     只有 ▸ 箭头换位置。
-#   · Magisk 的 [执行] 窗口里（纯文本框，不认光标控制符）：只画一次菜单，
-#     之后每按一次音量键追加一行「→ 4  停止」，执行动作后再整屏画一次。
-#   想强制某种方式，可以设 MAGPIE_ACTION_TTY=1 或 MAGPIE_ACTION_NOTTY=1。
-#   选 8 退出时，会顺手把 [执行] 那个文本框关掉，回到模块列表。
+# Magisk 的 PTY 只改标记列；KernelSU 使用管理器的整页替换协议。
+# 纯日志宿主无法覆盖旧行，每次追加完整菜单。MAGPIE_ACTION_NOTTY=1 强制纯文本。
 #
 # 也能带参数直接调用（终端 / Tasker / 快捷方式）：
 #   action.sh                     同 menu
@@ -233,7 +228,7 @@ device_hint() {
   echo
   echo "其他设备（运行态核验成功后再使用）："
   echo "  接口  http://$_lan:$API_PORT/v1"
-  echo "  密钥  面板 › 网关 › 调用密钥，使用任意已启用的完整网关密钥（名称不限）"
+  echo "  密钥  面板 › 网关 › 网关密钥，使用任意已启用的完整网关密钥（名称不限）"
 }
 
 set_gateway() {
@@ -494,17 +489,16 @@ restore_vol() {
 # ---------- 菜单 ----------
 ITEMS=8
 SEL=2
-# 终端（Termux / adb shell）里可以原地重画，Magisk 的文本框里不行：
-# 它只逐行追加文本，不认光标控制符，硬写 ANSI 只会看到一串乱码。
 UI_TTY=""
-if [ -n "${MAGPIE_ACTION_TTY:-}" ]; then
-  UI_TTY=1                       # 测试用：强制当作终端
-elif [ -z "${MAGPIE_ACTION_NOTTY:-}" ] && [ -t 1 ]; then
+UI_CLEAR=""
+CLOSE_AFTER=""
+if [ -n "${MAGPIE_ACTION_TTY:-}" ] || { [ -z "${MAGPIE_ACTION_NOTTY:-}" ] && [ -t 1 ]; }; then
   UI_TTY=1
+elif [ -z "${MAGPIE_ACTION_NOTTY:-}" ] && [ "${KSU:-}" = true ]; then
+  # KernelSU ExecuteModuleActionEffect 只识别行首的 ESC[H ESC[J，不识别 ESC[2J。
+  UI_CLEAR=$(printf '\033[H\033[J')
 fi
-UI_DRAWN=""
 
-# 菜单每一项叫什么，画菜单和「只报选中项」共用一份
 item_name() {
   case "$1" in
     1) echo "切到「$(gateway_short "$(gateway_other)")」" ;;
@@ -518,20 +512,11 @@ item_name() {
   esac
 }
 
-# 一行菜单项：选中的前面带 ▸，其余补同样宽的空格
-row() {
-  if [ "$1" = "$SEL" ]; then
-    printf ' ▸ %s  %s\n' "$1" "$2"
-  else
-    printf '   %s  %s\n' "$1" "$2"
-  fi
-}
-
-SEP32='────────────────────────────────'
-menu_body() {
+# 使用等宽 ASCII 标记，避免回退字体让选中行的文字左右跳动。
+# 提示放在选项上方，最后一项后光标在下一行行首，定位不依赖标题高度。
+menu_header() {
+  echo "────── Magpie ──────"
   _cur=$(gateway_mode)
-  echo
-  echo "───────────  Magpie  ───────────"
   probe_action_state || :
   case "$ACTION_STATE" in
     running) echo " 状态  运行中" ;;
@@ -550,29 +535,61 @@ menu_body() {
       echo " 网关配置  API 与面板均为仅本机"
       ;;
   esac
-  echo "$SEP32"
+  echo ' 音量下换项 · 音量上执行 · 60 秒退出'
+}
+
+# 一次进入或执行后才生成标题和选项；换项不再查询进程、网络或配置。
+prepare_menu() {
+  if [ "$1" = storage ]; then
+    UI_HEADER='────── 存储管理 ──────
+ 默认路径 · 本体含手动安装和备份，指定目录整体删除
+ 音量下换项 · 音量上执行 · 60 秒返回'
+    UI_COUNT=5
+    _label_fn=storage_name
+  else
+    UI_HEADER=$(menu_header)
+    UI_COUNT=$ITEMS
+    _label_fn=item_name
+  fi
+  UI_ROWS=''
   _n=1
-  while [ "$_n" -le "$ITEMS" ]; do
-    row "$_n" "$(item_name "$_n")"
+  while [ "$_n" -le "$UI_COUNT" ]; do
+    UI_ROWS="${UI_ROWS}${_n}  $($_label_fn "$_n")
+"
     _n=$((_n + 1))
   done
-  echo "$SEP32"
-  echo " 音量下 换一项 · 音量上 执行"
-  echo " 60 秒没按键就自动退出"
 }
 
-draw_menu() {
-  # 终端里先把光标送回左上角再重画，视觉上就是「同一个菜单，只有箭头动」
-  if [ -n "$UI_TTY" ] && [ -n "$UI_DRAWN" ]; then
-    printf '\033[H\033[2J'
+paint_menu() {
+  _frame=$UI_HEADER
+  _rows=$UI_ROWS
+  while [ -n "$_rows" ]; do
+    _line=${_rows%%'
+'*}
+    _rows=${_rows#*'
+'}
+    _mark=' '
+    [ "${_line%% *}" = "$1" ] && _mark='>'
+    _frame="$_frame
+ $_mark $_line"
+  done
+  printf '%s%s\n' "${2:-}" "$_frame"
+}
+
+move_marker() {
+  if [ -n "$UI_TTY" ]; then
+    # 从末行下方分别定位旧、新标记，然后回到原处；不清屏，不重写文字。
+    _old=$((UI_COUNT + 1 - $1))
+    _new=$((UI_COUNT + 1 - $2))
+    printf '\r\033[%sA  \r\033[%sB\033[%sA >\r\033[%sB' "$_old" "$_old" "$_new" "$_new"
+  else
+    paint_menu "$2" "$UI_CLEAR"
   fi
-  menu_body
-  UI_DRAWN=1
 }
 
-# 非终端只能追加：每次换项只报一行，不整屏重画
-show_sel() {
-  printf ' → %s  %s\n' "$SEL" "$(item_name "$SEL")"
+menu_body() {
+  prepare_menu main
+  paint_menu "$SEL" "${1:-}"
 }
 
 # ---------- 存储管理 ----------
@@ -604,19 +621,6 @@ storage_name() {
     5) echo "返回" ;;
   esac
 }
-storage_row() {
-  [ "$1" = "$STORAGE_SEL" ] && printf ' ▸ %s  %s\n' "$1" "$2" || printf '   %s  %s\n' "$1" "$2"
-}
-storage_draw() {
-  echo
-  echo "───────────  存储管理  ───────────"
-  echo " 默认路径 · 本体含手动安装和备份，指定目录整体删除"
-  echo "────────────────────────────────"
-  _sn=1
-  while [ "$_sn" -le 5 ]; do storage_row "$_sn" "$(storage_name "$_sn")"; _sn=$((_sn + 1)); done
-  echo "────────────────────────────────"
-  echo " 音量下 换一项 · 音量上 执行 · 60 秒没按键返回"
-}
 storage_report() {
   _summary=$(storage_cli storage report) || { echo '无法读取存储信息'; return 1; }
   printf '%s\n' "$_summary" | awk -F '[,:}]' '{
@@ -642,11 +646,15 @@ storage_confirm() {
 }
 storage_menu() {
   STORAGE_SEL=1
+  prepare_menu storage
+  paint_menu "$STORAGE_SEL" "$UI_CLEAR"
   while :; do
-    storage_draw
     read_key 60
     case "$KEYLAST" in
-      down) STORAGE_SEL=$((STORAGE_SEL + 1)); [ "$STORAGE_SEL" -gt 5 ] && STORAGE_SEL=1 ;;
+      down)
+        _next=$((STORAGE_SEL % UI_COUNT + 1))
+        move_marker "$STORAGE_SEL" "$_next"
+        STORAGE_SEL=$_next ;;
       up)
         case "$STORAGE_SEL" in
           1) storage_report ;;
@@ -655,6 +663,7 @@ storage_menu() {
           4) storage_confirm purge '删除标准本体、缓存、配置、密钥、插件、记录及日志' ;;
           5) return 0 ;;
         esac
+        paint_menu "$STORAGE_SEL"
         ;;
       timeout) echo "60 秒没按键，返回。"; return 0 ;;
     esac
@@ -782,17 +791,14 @@ menu() {
   trap 'stop_keys; restore_vol; exit 130' INT
   trap 'stop_keys; restore_vol; exit 143' TERM HUP
 
+  menu_body
   while :; do
-    # 终端里每次原地重画（箭头移动）；Magisk 文本框里只在开头和动作之后整屏画
-    if [ -n "$UI_TTY" ] || [ -z "$UI_DRAWN" ]; then
-      draw_menu
-    fi
     read_key 60
     case "$KEYLAST" in
       down)
-        SEL=$((SEL + 1))
-        [ "$SEL" -gt "$ITEMS" ] && SEL=1
-        [ -z "$UI_TTY" ] && show_sel
+        _next=$((SEL % ITEMS + 1))
+        move_marker "$SEL" "$_next"
+        SEL=$_next
         ;;
       up)
         # 用户按返回离开了管理器、去别的 App 调音量时，不能把那一下当成「执行」。
@@ -804,8 +810,9 @@ menu() {
             break
           fi
         fi
-        UI_DRAWN=""        # 动作的输出要看得见，之后整屏重画一次
         if ! run_item "$SEL"; then break; fi
+        # 保留动作结果供阅读；从存储返回时只显示主菜单。
+        if [ "$SEL" = 7 ]; then menu_body "$UI_CLEAR"; else menu_body; fi
         ;;
       timeout)
         echo

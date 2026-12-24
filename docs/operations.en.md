@@ -43,7 +43,7 @@ Use `stop`, not a process kill, to keep the service down. `run/.user_stopped` re
 
 ## Verify the module ZIP
 
-Open the entry under [releases](https://github.com/KANGKKKKKKK/magpie-magisk/releases) for the **same tag** as the ZIP you plan to flash. Download that version's `magpie-v*.zip`, `SHA256SUMS` and `provenance.sigstore.json`. Before flashing, run `sha256sum -c SHA256SUMS` in the download directory, then follow that release's `gh attestation verify` command to check the ZIP against the expected tag, commit and signing workflow.
+Open the entry under [releases](https://github.com/Ru1n9527/magpie-magisk/releases) for the **same tag** as the ZIP you plan to flash. Download that version's `magpie-v*.zip`, `SHA256SUMS` and `provenance.sigstore.json`. Before flashing, run `sha256sum -c SHA256SUMS` in the download directory, then follow that release's `gh attestation verify` command to check the ZIP against the expected tag, commit and signing workflow.
 
 The APK signature covers the tile, not the root scripts in the ZIP. Don't assume the manager verifies the entire ZIP. See [release verification](release-policy.md#用户侧验真) (Chinese).
 

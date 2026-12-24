@@ -29,7 +29,9 @@ final class SelfCheck {
      * fallback 也要带完成标记；不能在脚本失败后替它补 done=1。
      */
     static String command() {
-        return "if [ -f " + SCRIPT + " ]; then sh " + SCRIPT
+        // 必须来自 App 发起的这一次 su，不能用独立运行 doctor 的身份代替。
+        return "if _uid=$(id -u 2>/dev/null); then echo check_uid=\"$_uid\"; fi; "
+                + "if [ -f " + SCRIPT + " ]; then sh " + SCRIPT
                 + "; elif [ -d " + MODULE_DIR + " ]; then echo mod=1; echo old=1; echo done=1;"
                 + " elif [ -r /data/adb/modules ] && [ -x /data/adb/modules ];"
                 + " then echo mod=0; echo done=1;"
@@ -128,7 +130,7 @@ final class SelfCheck {
             out.add("✓ Magpie 服务正在运行");
         } else if ("stopped".equals(svc)) {
             out.add("! Magpie 服务没有运行");
-            out.add("　点一下磁贴就能启动");
+            out.add("　可在控制中心点按磁贴启动，若提示核对，请确认状态后再点一次");
         } else {
             out.add("! 读不到服务状态（未知），无法确认是否运行");
         }
@@ -146,20 +148,16 @@ final class SelfCheck {
         }
 
         String pol = get("magisk");
-        if ("2".equals(pol)) {
-            out.add("✓ Magisk 记录显示已允许");
+        if ("0".equals(get("check_uid"))) {
+            out.add("✓ 本次自查已获得 root 权限");
+        } else if ("2".equals(pol)) {
+            out.add("· Magisk 记录显示已允许，未核实本次 root 权限");
         } else if ("1".equals(pol)) {
-            out.add("✗ Magisk 记录显示已拒绝");
-            out.add("　请在当前 Root 管理器中把「Magpie 磁贴」改为允许（Magisk：超级用户）");
+            out.add("· Magisk 记录显示已拒绝，请在当前 Root 管理器中检查磁贴授权");
         } else if ("0".equals(pol)) {
-            out.add("! Magisk 尚未记录允许");
-            out.add("　请在 App 中申请 root，并在当前 Root 管理器的弹窗中允许");
+            out.add("· Magisk 尚未记录允许，请在当前 Root 管理器中检查磁贴授权");
         } else {
-            // Magisk/sqlite 是可选项，其他 root 方案下不可用并非自查失败。
-            out.add("· Magisk 授权记录未知，不代表 KernelSU / APatch 未授权");
-        }
-        if ("2".equals(pol) || "1".equals(pol) || "0".equals(pol)) {
-            out.add("　此 Magisk 字段不覆盖 KernelSU / APatch；请以当前 Root 管理器中的授权为准");
+            out.add("· 未能核实本次 root 权限，请在当前 Root 管理器中检查磁贴授权");
         }
 
         String inqs = get("inqs");
@@ -181,7 +179,7 @@ final class SelfCheck {
                 out.add("· 磁贴正在刷新，属正常");
             } else if ("需要 root".equals(painted)) {
                 out.add("✗ 磁贴显示「需要 root」");
-                out.add("　以本次授权检查为准，展开控制中心让它刷新");
+                out.add("　请展开控制中心刷新，若仍提示需要 root，请检查磁贴授权");
             } else if ("模块未安装".equals(painted)) {
                 out.add("✗ 磁贴显示「模块未安装」");
             } else if (!"运行中".equals(painted) && !"已停止".equals(painted)) {

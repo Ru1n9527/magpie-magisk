@@ -774,21 +774,14 @@ public final class TileActivityHarness {
     private static void magiskPolicyWording() {
         Screen ui = ready();
         String[] values = {"2", "1", "0", "unknown"};
-        String[] headlines = {"✓ Magisk 记录显示已允许", "✗ Magisk 记录显示已拒绝",
-                "! Magisk 尚未记录允许", "· Magisk 授权记录未知，不代表 KernelSU / APatch 未授权"};
         for (int i = 0; i < values.length; i++) {
-            String raw = "mod=1\\nsvc=running\\ninstalled=1\\nmagisk=" + values[i]
+            String raw = "check_uid=0\\nmod=1\\nsvc=running\\ninstalled=1\\nmagisk=" + values[i]
                     + "\\ninqs=1\\npainted=运行中\\nalive=0\\nfrozen=0\\ndone=1";
             ui.checkButton.userClick();
             Shell.finishCheck(i, new Shell.Result(true, raw, ""));
-            final String headline = headlines[i];
-            check(ui.visibleLabels().stream().anyMatch(text ->
-                    java.util.Arrays.asList(text.split("\\n")).contains(headline)), "wrong exact policy headline");
-            if (i < 3) {
-                ui.expectLabel("此 Magisk 字段不覆盖 KernelSU / APatch；请以当前 Root 管理器中的授权为准");
-            }
-            if (i == 1) ui.expectLabel("请在当前 Root 管理器中把「Magpie 磁贴」改为允许（Magisk：超级用户）");
-            if (i == 2) ui.expectLabel("请在 App 中申请 root，并在当前 Root 管理器的弹窗中允许");
+            ui.expectLabel("✓ 本次自查已获得 root 权限");
+            check(ui.visibleLabels().stream().noneMatch(text -> text.contains("Magisk 记录")
+                    || text.contains("授权记录未知")), "optional policy replaced live check");
             check(ui.visibleLabels().stream().noneMatch(text -> text.contains("root 已授权")
                     || text.contains("root 被拒绝了") || text.contains("root 还没授权")), "Magisk evidence generalized to global root");
         }

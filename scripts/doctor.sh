@@ -327,8 +327,8 @@ else
       case "$(tcget magisk)" in
         2) ok "Magisk 里已允许 root" ;;
         1) bad "Magisk 里 root 被拒绝" "Magisk → 超级用户，把 Magpie 磁贴改成允许" ;;
-        0) warn "Magisk 里 root 尚未授权" "点一次磁贴并在弹窗里允许" ;;
-        *) warn "root 授权状态未知（非 Magisk 或查询不可用），不据此判断授权被拒" ;;
+        0) warn "Magisk 里 root 尚未授权" "打开「Magpie 磁贴」App 申请 root" ;;
+        *) warn "无法从管理器记录核实磁贴权限，请打开「Magpie 磁贴」→「检查磁贴状态」" ;;
       esac
 
       case "$(tcget inqs)" in
@@ -339,7 +339,7 @@ else
             unknown) warn "磁贴绘制状态未知，无法读取控制中心状态" ;;
             null|'') warn "磁贴还没画出状态" "展开一次控制中心让它刷新" ;;
             处理中*) ok "磁贴正在刷新（处理中，属瞬态）" ;;
-            需要\ root) warn "磁贴显示「需要 root」" "看上一条 root 授权是否被拒或撤销" ;;
+            需要\ root) warn "磁贴显示「需要 root」" "请在磁贴 App 中检查本次 root 权限" ;;
             模块未安装) bad "磁贴显示「模块未安装」" "确认模块目录存在：$MODDIR" ;;
             *)
               _expect=""

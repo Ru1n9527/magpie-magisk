@@ -134,9 +134,9 @@ Open **Web** in a host such as KernelSU WebUI or WebUI-X to see the service snap
 
 The snapshot takes its API address from the configuration. It shows a panel address only if the listener was verified when the snapshot was taken. A snapshot older than five minutes is stale; an unknown state means the process couldn't be verified. Neither means the service has stopped.
 
-<p><a href="docs/panel.png"><img src="docs/previews/status.png" width="268" alt="Module status page: service status and API connection information"></a></p>
+<p align="center"><a href="docs/panel.jpg"><img src="docs/panel.jpg" width="720" alt="Module WebUI tabs: Home shows the service snapshot and connection details, Logs shows the latest 30 lines, Storage shows disk usage and single-item cleanup"></a></p>
 
-*Earlier version of the module status page. Select the image for the full screenshot. Current snapshots omit keys; review logs before sharing.*
+*The three module WebUI tabs: Home (service snapshot and connection details), Logs (the latest 30 lines) and Storage (disk usage and single-item cleanup). Select the image for the full-size screenshot; the values shown are illustrative, snapshots omit keys, and logs are still worth reviewing before sharing.*
 
 ## Magpie screenshots
 

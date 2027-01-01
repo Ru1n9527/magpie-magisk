@@ -134,9 +134,9 @@ su -c 'sh /data/adb/modules/magpie/action.sh panel'
 
 快照里的 API 地址取自配置，面板地址只在生成快照时核验通过才会显示。快照超过五分钟，表示信息已过期；显示「状态未知」，表示无法核验进程。两者都不能说明服务已停止。
 
-<p><a href="docs/panel.png"><img src="docs/previews/status.png" width="268" alt="模块状态页：运行状态和 API 接入信息"></a></p>
+<p align="center"><a href="docs/panel.jpg"><img src="docs/panel.jpg" width="720" alt="模块 WebUI 的三个页签：首页显示服务快照与接入信息，日志显示最近 30 行快照，存储显示占用构成与单项清理"></a></p>
 
-*旧版模块状态页的局部截图，点图可看全图。当前的状态快照不含密钥，分享日志前仍需检查。*
+*模块 WebUI 的三个页签：左起首页（服务快照与接入信息）、日志（最近 30 行快照）、存储（占用构成与单项清理）。点图看原尺寸截图；图中数值仅作示例，快照不含密钥，分享日志前仍需检查。*
 
 ## Magpie 界面展示
 
